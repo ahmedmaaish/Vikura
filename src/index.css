@@ -1,0 +1,219 @@
+@import 'tailwindcss';
+
+/* Class-based dark mode: toggling `.dark` on <html> flips the tokens below. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ----------------------------------------------------------------------------
+   Design tokens — Slate & Sapphire. Semantic CSS variables switch with theme;
+   the @theme inline block maps them to Tailwind utilities (bg-surface, text-income…).
+---------------------------------------------------------------------------- */
+:root {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #edf1f7;
+  --surface-3: #e3e9f2;
+  --text: #16202e;
+  --text-muted: #5a6678;
+  --text-faint: #8a95a6;
+  --line: #e2e8f1;
+  --line-strong: #d2dae6;
+
+  --brand: #4c6fe0;
+  --brand-strong: #3a5bc7;
+  --brand-contrast: #ffffff;
+  --brand-soft: rgba(76, 111, 224, 0.12);
+
+  --income: #1f9488;
+  --income-soft: rgba(31, 148, 136, 0.12);
+  --expense: #c05b6b;
+  --expense-soft: rgba(192, 91, 107, 0.12);
+
+  --warning: #c98a2e;
+  --warning-soft: rgba(201, 138, 46, 0.14);
+  --info: #4c6fe0;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 20px rgba(16, 24, 40, 0.06);
+  --shadow-pop: 0 10px 40px rgba(16, 24, 40, 0.16);
+}
+
+.dark {
+  --bg: #0f1620;
+  --surface: #18222f;
+  --surface-2: #1f2b3a;
+  --surface-3: #283648;
+  --text: #e7eaef;
+  --text-muted: #93a1b4;
+  --text-faint: #66748a;
+  --line: #273547;
+  --line-strong: #324358;
+
+  --brand: #5b7cf0;
+  --brand-strong: #4c6fe0;
+  --brand-contrast: #ffffff;
+  --brand-soft: rgba(91, 124, 240, 0.16);
+
+  --income: #2bb7a6;
+  --income-soft: rgba(43, 183, 166, 0.16);
+  --expense: #d17c8a;
+  --expense-soft: rgba(209, 124, 138, 0.16);
+
+  --warning: #e0a94a;
+  --warning-soft: rgba(224, 169, 74, 0.16);
+  --info: #5b7cf0;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 16px 50px rgba(0, 0, 0, 0.5);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-contrast: var(--brand-contrast);
+  --color-brand-soft: var(--brand-soft);
+
+  --color-income: var(--income);
+  --color-income-soft: var(--income-soft);
+  --color-expense: var(--expense);
+  --color-expense-soft: var(--expense-soft);
+
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+}
+
+/* ----------------------------------------------------------------------------
+   Base
+---------------------------------------------------------------------------- */
+* {
+  border-color: var(--line);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-synthesis-weight: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Numeric figures align in columns — important for money. */
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* Safe-area helpers for installed mobile PWA. */
+.pb-safe {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+}
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Inputs inherit theme; keep >=16px on mobile to avoid iOS zoom. */
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
+}
+
+::placeholder {
+  color: var(--text-faint);
+}
+
+/* Custom scrollbar for a refined desktop feel. */
+@media (pointer: fine) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+/* Reusable focus ring. */
+.focus-ring:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Animations */
+@keyframes vk-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes vk-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes vk-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-fade-in {
+  animation: vk-fade-in 0.22s ease-out both;
+}
+.animate-pop-in {
+  animation: vk-pop-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.animate-overlay-in {
+  animation: vk-overlay-in 0.18s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
