@@ -5,12 +5,12 @@
 // Fill these in from: Firebase console → Project settings (gear) → Your apps →
 // Web app → "SDK setup and configuration" → Config.
 export const firebaseConfig = {
-  apiKey: 'REPLACE_ME',
+  apiKey: 'AIzaSyA-iaWg4UoUZD5PgHvW2wZgmIBbdY0dTFk',
   authDomain: 'vikura-e6138.firebaseapp.com',
   projectId: 'vikura-e6138',
-  storageBucket: 'vikura-e6138.appspot.com',
-  messagingSenderId: 'REPLACE_ME',
-  appId: 'REPLACE_ME',
+  storageBucket: 'vikura-e6138.firebasestorage.app',
+  messagingSenderId: '508729435613',
+  appId: '1:508729435613:web:1218a057d1b694a4778234',
 }
 
 // Google OAuth Web client ID used only for the optional Google Drive backup
