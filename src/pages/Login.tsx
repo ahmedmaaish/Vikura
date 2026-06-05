@@ -35,8 +35,10 @@ export function Login() {
     setBusy(true)
     try {
       if (mode === 'signin') await signIn(email, password)
-      else if (mode === 'signup') await signUp(name, email, password)
-      else {
+      else if (mode === 'signup') {
+        await signUp(name, email, password)
+        toast.success('Account created. We also emailed you a verification link.')
+      } else {
         await resetPassword(email)
         toast.success('Password reset email sent. Check your inbox.')
         setMode('signin')

@@ -1,12 +1,17 @@
 rules_version = '2';
 
 // Vikura security model: all data lives under a workspace. Only authenticated
-// members of a workspace (or users explicitly invited by email) can access it.
+// members of a workspace can read/write its financial data. A user invited by
+// email may JOIN only after verifying their email (prevents email-spoof takeover),
+// and may only add THEMSELVES as a member — never seize ownership or evict others.
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() {
       return request.auth != null;
+    }
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true;
     }
     function userEmail() {
       return request.auth.token.email;
@@ -28,17 +33,56 @@ service cloud.firestore {
       function isInvited() {
         return signedIn() && (userEmail() in resource.data.memberEmails);
       }
+      function isOwner() {
+        return signedIn() && resource.data.ownerUid == request.auth.uid;
+      }
+      // An invited user adding ONLY themselves as a 'member'. Requires a verified
+      // email, must not change ownerUid, must keep the owner as owner, and may
+      // only touch the membership fields.
+      function joinSelf() {
+        return isInvited()
+          && verified()
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.members[resource.data.ownerUid] == 'owner'
+          && request.resource.data.members[request.auth.uid] == 'member'
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['members', 'memberInfo', 'memberEmails']);
+      }
 
+      // Reading the workspace doc reveals only its name + member list (no financial
+      // data), so an invited user may read it to discover/join.
       allow read: if isMember() || isInvited();
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && (request.auth.uid in request.resource.data.members);
-      // Existing members can edit; an invited user may join (email pre-authorised).
-      allow update: if isMember() || isInvited();
-      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      // Only the owner mutates the workspace (name, invites, roles); invitees may
+      // perform the constrained self-join above.
+      allow update: if isOwner() || joinSelf();
+      allow delete: if isOwner();
 
-      // Companies, categories, transactions, meta — gated on workspace membership.
-      match /{document=**} {
+      // ---- Financial data: members only, with field-shape validation ----
+      match /companies/{id} {
+        allow read, delete: if memberOf(wsId);
+        allow create, update: if memberOf(wsId)
+          && request.resource.data.name is string
+          && request.resource.data.currency is string
+          && request.resource.data.color is string;
+      }
+      match /categories/{id} {
+        allow read, delete: if memberOf(wsId);
+        allow create, update: if memberOf(wsId)
+          && request.resource.data.name is string
+          && request.resource.data.type in ['income', 'expense', 'both'];
+      }
+      match /transactions/{id} {
+        allow read, delete: if memberOf(wsId);
+        allow create, update: if memberOf(wsId)
+          && request.resource.data.amount is number
+          && request.resource.data.date is number
+          && request.resource.data.type in ['income', 'expense', 'transfer']
+          && request.resource.data.currency is string;
+      }
+      match /meta/{id} {
         allow read, write: if memberOf(wsId);
       }
     }

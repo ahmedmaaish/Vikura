@@ -43,7 +43,7 @@ export function Dashboard() {
       expense: inRangeTx.filter((t) => t.type === 'expense'),
       hasAny: live.length > 0,
     }
-  }, [transactions, companies, companyId, period])
+  }, [transactions, companyId, period])
 
   const greeting = (() => {
     const h = new Date().getHours()

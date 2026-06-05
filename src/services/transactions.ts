@@ -1,7 +1,7 @@
 import { collection, doc, addDoc, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore'
 import type { User } from 'firebase/auth'
 import { db } from '../lib/firebase'
-import type { Transaction, TxType, Attachment } from '../types/models'
+import type { TxType, Attachment } from '../types/models'
 
 const col = (wsId: string) => collection(db, 'workspaces', wsId, 'transactions')
 
@@ -33,12 +33,21 @@ export async function addTransaction(wsId: string, user: User, input: TxInput) {
   return ref.id
 }
 
+// Accepts FieldValue (e.g. deleteField()) for cleared optional fields.
 export async function updateTransaction(
   wsId: string,
   id: string,
-  patch: Partial<Transaction>,
+  patch: Record<string, unknown>,
 ) {
   await updateDoc(doc(col(wsId), id), { ...patch, updatedAt: Date.now() })
+}
+
+/** Updates every leg of a transfer together so amount/currency/date stay mirrored. */
+export async function updateTransfer(wsId: string, ids: string[], patch: Record<string, unknown>) {
+  const now = Date.now()
+  const batch = writeBatch(db)
+  ids.forEach((id) => batch.update(doc(col(wsId), id), { ...patch, updatedAt: now }))
+  await batch.commit()
 }
 
 /** Soft delete keeps the record for undo + audit. */

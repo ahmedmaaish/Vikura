@@ -5,7 +5,7 @@ import { db } from '../lib/firebase'
 import { bootstrapWorkspace } from '../services/workspace'
 import type { Workspace, Company, Category, Transaction, Settings } from '../types/models'
 
-type Status = 'idle' | 'loading' | 'ready' | 'error'
+type Status = 'idle' | 'loading' | 'ready' | 'error' | 'needs-verification'
 
 interface DataState {
   status: Status
@@ -17,7 +17,8 @@ interface DataState {
   transactions: Transaction[]
   settings: Settings | null
   _unsubs: Array<() => void>
-  _loaded: { companies: boolean; transactions: boolean }
+  /** Monotonic generation; bumped on every stop() so stale async starts can bail. */
+  _runId: number
   start: (user: User) => Promise<void>
   stop: () => void
 }
@@ -36,62 +37,85 @@ export const useDataStore = create<DataState>((set, get) => ({
   transactions: [],
   settings: null,
   _unsubs: [],
-  _loaded: { companies: false, transactions: false },
+  _runId: 0,
 
   start: async (user) => {
-    get().stop()
-    set({ status: 'loading', error: null, _loaded: { companies: false, transactions: false } })
+    get().stop() // tears down any prior listeners and bumps _runId
+    const runId = get()._runId
+    const isCurrent = () => get()._runId === runId
+    set({ status: 'loading', error: null })
 
     let wsId: string
     try {
       wsId = await bootstrapWorkspace(user)
     } catch (e) {
-      set({ status: 'error', error: (e as Error)?.message ?? 'Failed to load your workspace.' })
+      if (!isCurrent()) return
+      if ((e as { code?: string })?.code === 'verify-email') {
+        set({ status: 'needs-verification' })
+      } else {
+        set({ status: 'error', error: (e as Error)?.message ?? 'Failed to load your workspace.' })
+      }
       return
     }
+    if (!isCurrent()) return
     set({ wsId })
 
+    const loaded = { companies: false, transactions: false }
     const markReady = () => {
-      const l = get()._loaded
-      if (l.companies && l.transactions && get().status !== 'ready') set({ status: 'ready' })
+      if (isCurrent() && loaded.companies && loaded.transactions && get().status !== 'ready') {
+        set({ status: 'ready' })
+      }
     }
-    const onErr = (e: unknown) =>
+    const onErr = (e: unknown) => {
+      if (!isCurrent()) return
       set({ status: 'error', error: (e as Error)?.message ?? 'Connection error.' })
+    }
 
     const wsRef = doc(db, 'workspaces', wsId)
-    const unsubWs = onSnapshot(
-      wsRef,
-      (snap) => set({ workspace: snap.exists() ? withId<Workspace>(snap) : null }),
-      onErr,
-    )
-    const unsubCompanies = onSnapshot(
-      query(collection(wsRef, 'companies'), orderBy('order', 'asc')),
-      (snap) => {
-        set({ companies: snap.docs.map((d) => withId<Company>(d)) })
-        get()._loaded.companies = true
-        markReady()
-      },
-      onErr,
-    )
-    const unsubCategories = onSnapshot(
-      collection(wsRef, 'categories'),
-      (snap) => set({ categories: snap.docs.map((d) => withId<Category>(d)) }),
-      onErr,
-    )
-    const unsubTx = onSnapshot(
-      query(collection(wsRef, 'transactions'), orderBy('date', 'desc')),
-      (snap) => {
-        set({ transactions: snap.docs.map((d) => withId<Transaction>(d)) })
-        get()._loaded.transactions = true
-        markReady()
-      },
-      onErr,
-    )
-    const unsubSettings = onSnapshot(doc(collection(wsRef, 'meta'), 'settings'), (snap) =>
-      set({ settings: snap.exists() ? (snap.data() as Settings) : {} }),
-    )
+    const unsubs = [
+      onSnapshot(
+        wsRef,
+        (snap) => isCurrent() && set({ workspace: snap.exists() ? withId<Workspace>(snap) : null }),
+        onErr,
+      ),
+      onSnapshot(
+        query(collection(wsRef, 'companies'), orderBy('order', 'asc')),
+        (snap) => {
+          if (!isCurrent()) return
+          set({ companies: snap.docs.map((d) => withId<Company>(d)) })
+          loaded.companies = true
+          markReady()
+        },
+        onErr,
+      ),
+      onSnapshot(
+        collection(wsRef, 'categories'),
+        (snap) => isCurrent() && set({ categories: snap.docs.map((d) => withId<Category>(d)) }),
+        onErr,
+      ),
+      onSnapshot(
+        query(collection(wsRef, 'transactions'), orderBy('date', 'desc')),
+        (snap) => {
+          if (!isCurrent()) return
+          set({ transactions: snap.docs.map((d) => withId<Transaction>(d)) })
+          loaded.transactions = true
+          markReady()
+        },
+        onErr,
+      ),
+      onSnapshot(
+        doc(collection(wsRef, 'meta'), 'settings'),
+        (snap) => isCurrent() && set({ settings: snap.exists() ? (snap.data() as Settings) : {} }),
+        onErr,
+      ),
+    ]
 
-    set({ _unsubs: [unsubWs, unsubCompanies, unsubCategories, unsubTx, unsubSettings] })
+    // If a newer start()/stop() superseded us during listener creation, undo.
+    if (!isCurrent()) {
+      unsubs.forEach((u) => u())
+      return
+    }
+    set({ _unsubs: unsubs })
   },
 
   stop: () => {
@@ -106,7 +130,7 @@ export const useDataStore = create<DataState>((set, get) => ({
       transactions: [],
       settings: null,
       _unsubs: [],
-      _loaded: { companies: false, transactions: false },
+      _runId: get()._runId + 1,
     })
   },
 }))

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { deleteField } from 'firebase/firestore'
 import { Trash2, Plus, RotateCcw } from 'lucide-react'
 import { Modal } from './ui/Modal'
 import { Segmented } from './ui/Segmented'
@@ -16,6 +17,7 @@ import { toLocalInputValue, fromLocalInputValue } from '../lib/dates'
 import {
   addTransaction,
   updateTransaction,
+  updateTransfer,
   softDeleteTransaction,
   restoreTransaction,
   type TxInput,
@@ -32,6 +34,7 @@ export function EntryModal() {
   const editing = store.editing
   const companies = useDataStore((s) => s.companies)
   const categories = useDataStore((s) => s.categories)
+  const transactions = useDataStore((s) => s.transactions)
   const wsId = useDataStore((s) => s.wsId)!
   const user = useAuthStore((s) => s.user)!
   const dashCompany = useUiStore((s) => s.companyId)
@@ -78,8 +81,9 @@ export function EntryModal() {
   function changeType(t: TxType) {
     setType(t)
     store.setType(t)
-    // Clear category if it no longer fits the new type.
-    if (category && !categories.some((c) => c.name === category && (c.type === t || c.type === 'both'))) {
+    // Clear a list-picked category if it no longer fits the new type. A custom
+    // (free-typed) category is type-agnostic, so leave it alone.
+    if (!customCat && category && !categories.some((c) => c.name === category && (c.type === t || c.type === 'both'))) {
       setCategory('')
     }
   }
@@ -103,22 +107,48 @@ export function EntryModal() {
   async function save(addAnother = false) {
     if (!validate()) return
     setBusy(true)
-    const payload: TxInput = {
-      type,
-      companyId,
-      amount: parseAmount(amountStr),
-      currency,
-      category: category || undefined,
-      note: note.trim() || undefined,
-      detail: detail.trim() || undefined,
-      date,
-    }
+    const amount = parseAmount(amountStr)
     try {
-      if (editing) {
-        await updateTransaction(wsId, editing.id, payload)
+      if (editing && editing.type === 'transfer') {
+        // Keep both legs of the transfer mirrored on the shared fields.
+        const ids = editing.transferGroupId
+          ? transactions.filter((t) => t.transferGroupId === editing.transferGroupId).map((t) => t.id)
+          : [editing.id]
+        await updateTransfer(wsId, ids.length ? ids : [editing.id], {
+          amount,
+          currency,
+          date,
+          note: note.trim() || deleteField(),
+          detail: detail.trim() || deleteField(),
+        })
+        toast.success('Transfer updated.')
+        store.close()
+      } else if (editing) {
+        // deleteField() removes a cleared optional field (ignoreUndefinedProperties
+        // would otherwise skip it, leaving the old value behind).
+        await updateTransaction(wsId, editing.id, {
+          type,
+          companyId,
+          amount,
+          currency,
+          date,
+          category: category || deleteField(),
+          note: note.trim() || deleteField(),
+          detail: detail.trim() || deleteField(),
+        })
         toast.success('Entry updated.')
         store.close()
       } else {
+        const payload: TxInput = {
+          type,
+          companyId,
+          amount,
+          currency,
+          category: category || undefined,
+          note: note.trim() || undefined,
+          detail: detail.trim() || undefined,
+          date,
+        }
         await addTransaction(wsId, user, payload)
         lastCompanyId = companyId
         if (addAnother) {
@@ -128,6 +158,7 @@ export function EntryModal() {
           setDetail('')
           setShowDetail(false)
           setCategory('')
+          setCustomCat(false)
           setDate(Date.now())
           setErr({})
         } else {

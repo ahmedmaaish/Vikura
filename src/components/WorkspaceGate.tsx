@@ -4,12 +4,15 @@ import { useDataStore } from '../stores/data'
 import { useAuthStore } from '../stores/auth'
 import { logOut } from '../services/auth'
 import { Splash } from './Splash'
+import { VerifyEmail } from './VerifyEmail'
 import { Button } from './ui/Button'
 
 export function WorkspaceGate({ children }: { children: ReactNode }) {
   const status = useDataStore((s) => s.status)
   const error = useDataStore((s) => s.error)
   const user = useAuthStore((s) => s.user)
+
+  if (status === 'needs-verification') return <VerifyEmail />
 
   if (status === 'error') {
     return (

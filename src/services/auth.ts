@@ -2,6 +2,7 @@ import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
+  sendEmailVerification,
   updateProfile,
   signOut,
 } from 'firebase/auth'
@@ -46,7 +47,27 @@ export async function signUp(name: string, email: string, password: string) {
   assertConfigured()
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), password)
   if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() })
+  // Send a verification email. The owner can use the app immediately; an invited
+  // second user must verify before they're allowed to join the shared workspace.
+  try {
+    await sendEmailVerification(cred.user)
+  } catch {
+    /* non-fatal */
+  }
   return cred.user
+}
+
+export async function resendVerification() {
+  if (auth.currentUser) await sendEmailVerification(auth.currentUser)
+}
+
+/** Refresh the current user so a just-verified email is reflected in the token. */
+export async function reloadCurrentUser() {
+  if (auth.currentUser) {
+    await auth.currentUser.reload()
+    await auth.currentUser.getIdToken(true)
+  }
+  return auth.currentUser
 }
 
 export async function signIn(email: string, password: string) {

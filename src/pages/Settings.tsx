@@ -21,7 +21,7 @@ import { useDataStore } from '../stores/data'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import { logOut } from '../services/auth'
-import { inviteMember, renameWorkspace } from '../services/workspace'
+import { inviteMember, renameWorkspace, joinWorkspaceById } from '../services/workspace'
 import { buildBackup, backupFilename, downloadJson } from '../lib/backup'
 import { currencyOf } from '../lib/constants'
 import { isDriveConfigured } from '../lib/firebaseConfig'
@@ -39,6 +39,7 @@ export function Settings() {
   const [editing, setEditing] = useState<Company | null>(null)
   const [inviteEmail, setInviteEmail] = useState('')
   const [wsName, setWsName] = useState(workspace?.name ?? 'Vikura')
+  const [joinId, setJoinId] = useState('')
 
   const isOwner = workspace?.ownerUid === user.uid
   const memberInfo = workspace?.memberInfo ?? {}
@@ -60,6 +61,18 @@ export function Settings() {
     if (!wsName.trim() || wsName === workspace?.name) return
     await renameWorkspace(wsId!, wsName)
     toast.success('Workspace renamed.')
+  }
+
+  async function onJoinById() {
+    if (!joinId.trim()) return
+    try {
+      await joinWorkspaceById(joinId.trim(), user)
+      setJoinId('')
+      toast.success('Joined workspace. Loading…')
+      await useDataStore.getState().start(user)
+    } catch (e) {
+      toast.error((e as Error)?.message ?? 'Could not join that workspace.')
+    }
   }
 
   function exportLocal() {
@@ -173,6 +186,19 @@ export function Settings() {
             </div>
           </Row>
         )}
+        <Row label="Join another workspace" desc="Paste a workspace ID you were invited to (you must be invited first).">
+          <div className="flex gap-2">
+            <Input
+              value={joinId}
+              onChange={(e) => setJoinId(e.target.value)}
+              placeholder="Workspace ID"
+              className="h-10"
+            />
+            <Button size="sm" variant="secondary" onClick={onJoinById}>
+              Join
+            </Button>
+          </div>
+        </Row>
       </Section>
 
       {/* Data & backup */}
